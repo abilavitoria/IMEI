@@ -1,0 +1,109 @@
+generator client{
+    provider = "prisma-client"
+    output = "../generated/prisma"
+}
+
+datasource db{
+    provider = "postgresql"
+}
+
+enum CategoriaMei{
+    GERAL
+    CAMINHONEIRO
+}
+
+enum TipoReceita{
+    PRODUTO
+    SERVIÇO
+}
+
+enum TipoNota{
+    NFE
+    NFSE
+}
+
+enum StatusNota{
+    RASCUNHO
+    EM_PROCESSAMENTO
+    AUTORIZADA
+    REJEITADA
+    CANCELADA
+}
+
+enum PapelEmpresa{
+    TITULAR
+    COLABORADOR
+}
+
+model Empresa{
+    id              String       @id @default(uuid()) @db.Uuid
+    cnpj            String       @unique @db.VarChar(14)
+    nome            String
+    uf              String       @db.VarChar(2)
+    inicioAtividade DateTime     @db.Date
+    categoria       CategoriaMei 
+    usuarios        UsuarioEmpresa[]
+    receitas        Receita[]
+    notas           NotaFiscal[]
+
+    @@map("empresas")
+}
+
+model Usuario{
+    id              String        @id @default(uuid()) @db.Uuid
+    email           String        @unique
+    empresas        UsuarioEmpresa[]
+
+    @@map("usuarios")
+}
+
+model UsuarioEmpresa{
+    empresaId       String         @db.Uuid
+    usuarioId       String         @db.Uuid
+    pepel           PapelEmpresa
+    empresa         Empresa        @relation(fields: [empresaId], references: [id])
+    usuario         Usuario        @relation(fields: [usuarioId], references: [id])
+
+    @@id([empresaId, usuarioId])
+    @@index([usuarioId])
+    @@map("usuarios_empresas")
+}
+
+model Receita{
+    id              String         @id @default(uuid()) @db.Uuid
+    empresaId       String         @db.Uuid
+    TipoNota        TipoReceita
+    descricao       String         
+    valor   Int 
+    dataReferencia  DateTime        @db.Date 
+    empresa         Empresa         @relation(fields: [empresaId], references: [id])
+    notas           NotaFiscal[]
+
+    @@unique([empresaId, id])
+    @@index([empresaId, dataReferencia])
+    @@map("receitas")
+}
+
+model NotaFiscal{
+    id              String          @id @default(uuid()) @db.Uuid
+    empresaId       String          @db.Uuid
+    receitaId       String?         @db.Uuid
+    tipo            TipoNota
+    status          StatusNota      @default(RASCUNHO)
+    referencia      String          @unique
+    empresa         Empresa         @relation(fields: [empresaId], references: [id])
+    receita         Receita?        @relation(fields: [empresaId, receitaId], references: [empresaId, id], onDelete: Restrict)
+
+    @@index([empresaId, receitaId])
+    @@map("notas_fiscais")
+}
+
+model RegraLimiteMei{
+    ano                  Int
+    categoria            CategoriaMei
+    tetoAnual            Int
+    valorPorMesAtividade Int
+
+    @@id([ano, categoria])
+    @@map("regras_limite_mei")
+}
